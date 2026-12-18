@@ -14,17 +14,28 @@ function jd(y,m,d,h){if(m<=2){y--;m+=12;}var A=Math.floor(y/100),B=2-A+Math.floo
 function sunLon(J){var T=(J-2451545)/36525,L0=280.46646+36000.76983*T+0.0003032*T*T,M=(357.52911+35999.05029*T-0.0001537*T*T)*Math.PI/180;
  var C=(1.914602-0.004817*T-0.000014*T*T)*Math.sin(M)+(0.019993-0.000101*T)*Math.sin(2*M)+0.000289*Math.sin(3*M);
  var om=(125.04-1934.136*T)*Math.PI/180,l=L0+C-0.00569-0.00478*Math.sin(om);l%=360;if(l<0)l+=360;return l;}
-/* y,m,d,hh,mm 為當地鐘錶時間；tz 為時區(小時)；lateZi: true=23時後日柱換次日 */
-function fromSolar(y,m,d,hh,mm,tz,lateZi){if(tz==null)tz=8;
- var J=jd(y,m,d,(hh+mm/60-tz)),L=sunLon(J+69/86400);
- // 年：以立春(315°)為界
+/* 出生地經度（東經為正、西經為負）。預設臺北。 */
+var CITIES=[['臺北',121.5654],['臺中',120.6736],['高雄',120.3014],['香港',114.1694],['北京',116.4074],['上海',121.4737],['烏魯木齊',87.62],['東京',139.6917],['新加坡',103.8198],['倫敦',-0.1278],['紐約',-74.006],['洛杉磯',-118.2437],['波特蘭',-122.68],['溫哥華',-123.1207],['雪梨',151.2093],['奧克蘭',174.7633]];
+var DEFAULT_LON=121.5654;
+/* 舊檔只有 tz、沒有 lon 時，以 tz×15 度還原經度；兩者都沒有則用臺北。 */
+function lonOf(b){if(b&&b.lon!=null&&b.lon!==''&&!isNaN(+b.lon))return +b.lon;if(b&&b.tz!=null&&b.tz!==''&&!isNaN(+b.tz))return +b.tz*15;return DEFAULT_LON;}
+/* y,m,d,hh,mm 為地方平時，照輸入使用（不扣日光節約、不加經度時差）。lon 為出生地經度（度）。
+   交節氣：birthUT = 地方平時 − lon×4 分，再與 UT 節氣時刻比較（等價於節氣地方平時 = 節氣 UT + lon×4 分）。年月柱用此比較，不挪動日期。
+   日柱於 0:00 換日。lon<70 時只把日柱干支進一位（日期不動），時干再依進位後的日干用五鼠遁。
+   00:00–00:59 時干用當日有效日干；23:00–23:59 日柱仍為當日，時干用（有效日干+1）。 */
+function fromSolar(y,m,d,hh,mm,lon){if(lon==null||isNaN(+lon))lon=DEFAULT_LON;else lon=+lon;
+ var J=jd(y,m,d,(hh+mm/60-lon/15)),L=sunLon(J+69/86400);
+ // 年：以立春(315°)為界；月：黃經每 30° 一節
  var yy=y;var mon=Math.floor((((L-315)%360)+360)%360/30); // 0=寅月
  if(m<=2||(m===3&&d<10)){ if(L<315&&L>=270)yy=y-1; else if(m<=1&&L>=240)yy=y-1;}
  var yi=((yy-4)%60+60)%60,ys=yi%10,yb=yi%12;
  var ms=((ys%5)*2+2+mon)%10,mb=(mon+2)%12;
- var dj=Math.floor(jd(y,m,d,12)+0.5);var useNext=lateZi&&hh>=23;var di=((dj+49+(useNext?1:0))%60+60)%60,ds=di%10,db=di%12;
- var hb=Math.floor((hh+1)/2)%12,hs=((ds%5)*2+hb)%10;
- return {pillars:[GAN[ys]+ZHI[yb],GAN[ms]+ZHI[mb],GAN[ds]+ZHI[db],GAN[hs]+ZHI[hb]],sunLon:L,note:(hh===0?'早子時（00–01時），日柱用當日':(hh>=23?(lateZi?'夜子時（23–24時），日柱換次日':'夜子時（23–24時），日柱仍用當日'):''))};}
+ var dj=Math.floor(jd(y,m,d,12)+0.5);var di=((dj+49)%60+60)%60;
+ var west=lon<70;if(west)di=(di+1)%60;
+ var ds=di%10,db=di%12;
+ var hb=Math.floor((hh+1)/2)%12,late=hh>=23,stem=late?(ds+1)%10:ds,hs=((stem%5)*2+hb)%10;
+ var notes=[];if(hh===0)notes.push('早子時（00–01時），日柱用當日');if(late)notes.push('夜子時（23–24時），日柱仍用當日，時干依次日日干');if(west)notes.push('東經 70° 以西日柱干支進一位（日期不動）');
+ return {pillars:[GAN[ys]+ZHI[yb],GAN[ms]+ZHI[mb],GAN[ds]+ZHI[db],GAN[hs]+ZHI[hb]],sunLon:L,lon:lon,west:west,note:notes.join('；')};}
 /* ---- 分析 ---- */
 function analyze(p,D,gender){ // p: ['壬寅','丁未','戊寅','壬子']
  var R={pillars:p,gender:gender,stems:[],branches:[],count:{},chars:[]};
@@ -82,7 +93,7 @@ function yearGZ(y){return gz60(y-4);}
 function dayun(p,gender,birth){var ys=GAN.indexOf(p[0].charAt(0)),yang=ys%2===0,fwd=(yang&&gender==='男')||(!yang&&gender!=='男');
  var mi=gzIdx(p[1]),list=[];for(var k=1;k<=8;k++)list.push(gz60(mi+(fwd?k:-k)));
  var R={fwd:fwd,list:list,startAge:null,days:null};
- if(birth){var J0=jd(birth.y,birth.m,birth.d,birth.h+birth.mi/60-(birth.tz==null?8:birth.tz)),step=fwd?1/24:-1/24,J=J0;
+ if(birth){var lon=lonOf(birth),J0=jd(birth.y,birth.m,birth.d,birth.h+birth.mi/60-lon/15),step=fwd?1/24:-1/24,J=J0;
   var seg=function(L){return Math.floor((((L-15)%360)+360)%360/30);},s0=seg(sunLon(J0));
   for(var t=0;t<24*40;t++){J+=step;if(seg(sunLon(J))!==s0)break;}
   R.days=Math.abs(J-J0);R.startAge=R.days/3;R.birthYear=birth.y;}
@@ -93,10 +104,19 @@ function gejue(p,D){var rows=D.m1Organs.map(function(o){return{organ:o[0],wx:o[1
  return rows;}
 var SAMPLE={pillars:['壬寅','丁未','戊寅','壬子'],expect:{stems:['舌耳朵','心臟血液病','胃不好','難以具體定位'],branches:['頭、頭髮、腦部神經、血脈','膈膜、脊樑、胸肌','大腿','足']}};
 function selftest(D){var out=[],ok=true;function chk(n,a,e){var p=a===e;ok=ok&&p;out.push((p?'✔ ':'✘ ')+n+' → '+a+(p?'':'（應為 '+e+'）'));}
- var f=fromSolar(1962,8,8,0,10,8,true);chk('1962-08-08 00:10 男 四柱',f.pillars.join(' '),'壬寅 丁未 戊寅 壬子');
- var f2=fromSolar(1984,2,4,23,30,8,true);chk('1984-02-04 23:30（立春後）年柱',f2.pillars[0],'甲子');
- var f3=fromSolar(1984,2,4,10,0,8,true);chk('1984-02-04 10:00（立春前）年柱',f3.pillars[0],'癸亥');
- chk('1949-10-01 日柱',fromSolar(1949,10,1,12,0,8,true).pillars[2],'甲子');
+ var f=fromSolar(1962,8,8,0,10,120);chk('1962-08-08 00:10 男 四柱',f.pillars.join(' '),'壬寅 丁未 戊寅 壬子');
+ var f2=fromSolar(1984,2,4,23,30,120);chk('1984-02-04 23:30（立春後）年柱',f2.pillars[0],'甲子');
+ var f3=fromSolar(1984,2,4,10,0,120);chk('1984-02-04 10:00（立春前）年柱',f3.pillars[0],'癸亥');
+ chk('1949-10-01 日柱',fromSolar(1949,10,1,12,0,120).pillars[2],'甲子');
+ chk('波特蘭 2026-10-07 22:10',fromSolar(2026,10,7,22,10,-122.68).pillars.join(' '),'丙午 丁酉 乙卯 丁亥');
+ var ny=fromSolar(1990,5,10,23,30,-74.006);chk('紐約 1990-05-10 23:30 日柱',ny.pillars[2],'丙子');chk('紐約 1990-05-10 23:30 時柱',ny.pillars[3],'庚子');
+ var tp=fromSolar(1990,5,10,23,30,121.5654);chk('臺北 1990-05-10 23:30 日柱',tp.pillars[2],'乙亥');chk('臺北 1990-05-10 23:30 時柱',tp.pillars[3],'戊子');
+ chk('烏魯木齊 1990-02-04 09:00 年月',fromSolar(1990,2,4,9,0,87.62).pillars.slice(0,2).join(' '),'庚午 戊寅');
+ chk('烏魯木齊 1990-02-04 07:00 立春前',fromSolar(1990,2,4,7,0,87.62).pillars.slice(0,2).join(' '),'己巳 丁丑');
+ chk('紐約 1990-07-07 04:30 月柱',fromSolar(1990,7,7,4,30,-74.006).pillars[1],'癸未');
+ chk('經度 70 日柱不進位',fromSolar(1990,5,10,12,0,70).pillars[2],'乙亥');
+ chk('經度 69.9 日柱進一位',fromSolar(1990,5,10,12,0,69.9).pillars[2],'丙子');
+ chk('未給經度預設臺北日柱',fromSolar(1990,5,10,23,30).pillars[2],'乙亥');
  var R=analyze(SAMPLE.pillars,D,'男');
  for(var i=0;i<4;i++){chk(R.stems[i].c+' '+R.stems[i].pos,R.stems[i].text,SAMPLE.expect.stems[i]);}
  for(i=0;i<4;i++){chk(R.branches[i].c+' '+R.branches[i].pos,R.branches[i].text,SAMPLE.expect.branches[i]);}
@@ -111,6 +131,7 @@ function selftest(D){var out=[],ok=true;function chk(n,a,e){var p=a===e;ok=ok&&p
  chk('2026 流年',yearGZ(2026),'丙午');
  var DY=dayun(SAMPLE.pillars,'男',{y:1962,m:8,d:8,h:0,mi:10,tz:8});chk('大運（壬年男順行）',DY.list.slice(0,3).join(' '),'戊申 己酉 庚戌');
  chk('起運歲數 <1（立秋在出生後數小時）',String(DY.startAge<1),'true');
+ var DY2=dayun(SAMPLE.pillars,'男',{y:1962,m:8,d:8,h:0,mi:10,lon:120});chk('大運經度與舊 tz×15 一致',String(Math.abs(DY2.startAge-DY.startAge)<1e-9),'true');
  chk('流注歌 卯/寅/申/酉/亥/戌',['卯','寅','申','酉','亥','戌'].map(function(z){return z+D.zhiJing[z];}).join(' '),'卯大腸 寅肺 申膀胱 酉腎 亥三焦 戌心包');
  chk('流注歌 子/丑/午',D.zhiJing['子']+D.zhiJing['丑']+D.zhiJing['午'],'膽肝心');
  chk('表裡歌 丁/癸 與書對應',D.bookOrgan['丁']+'/'+D.bookOrgan['癸'],'心臟/腎');
@@ -120,11 +141,17 @@ function selftest(D){var out=[],ok=true;function chk(n,a,e){var p=a===e;ok=ok&&p
  chk('吳俊民式 流年2026 丙午',GAN.filter(function(g){return LN[g];}).map(function(g){return g+LN[g];}).join(' '),'丙1 丁1 己1');
  chk('吳俊民式 大運戊申',GAN.filter(function(g){return DC[g];}).map(function(g){return g+DC[g];}).join(' '),'戊2 庚1 壬1');
  var mem={},stub={getItem:function(k){return mem.hasOwnProperty(k)?mem[k]:null;},setItem:function(k,v){mem[k]=String(v);}};
- var rec={name:'測試',gender:'男',pillars:SAMPLE.pillars.slice(),birth:{date:'1962-07-20',time:'00:30',tz:8,lateZi:true}};
+ var rec={name:'測試',gender:'男',pillars:SAMPLE.pillars.slice(),birth:{date:'1962-07-20',time:'00:30',lon:121.5654,city:'臺北'}};
  svPut(stub,rec);svPut(stub,{name:'乙',gender:'女',pillars:['甲子','丙寅','戊辰','庚申']});svPut(stub,{name:'測試',gender:'男',pillars:rec.pillars,birth:rec.birth});
- var L=svList(stub);chk('儲存／載入 往返',L.length+'|'+L[0].name+'|'+L[0].pillars.join('')+'|'+L[0].birth.time+'|'+L[0].birth.lateZi,'2|測試|壬寅丁未戊寅壬子|00:30|true');
+ var L=svList(stub);chk('儲存／載入 往返',L.length+'|'+L[0].name+'|'+L[0].pillars.join('')+'|'+L[0].birth.time+'|'+L[0].birth.lon+'|'+L[0].birth.city,'2|測試|壬寅丁未戊寅壬子|00:30|121.5654|臺北');
  svDel(stub,'乙');var m=svMerge(stub,JSON.parse(JSON.stringify([{name:'乙',gender:'女',pillars:['甲子','丙寅','戊辰','庚申']},{bad:1}])));chk('刪除＋匯入合併',svList(stub).map(function(r){return r.name;}).join(',')+'|'+m,'測試,乙|1');
+ svPut(stub,{name:'舊檔',gender:'男',pillars:SAMPLE.pillars.slice(),birth:{date:'1990-05-10',time:'23:30',tz:8,lateZi:true}});
+ var oldB=null,arr=svList(stub);for(var oi=0;oi<arr.length;oi++)if(arr[oi].name==='舊檔')oldB=arr[oi].birth;
+ chk('舊檔無 lon 以 tz×15',oldB&&oldB.lon==null&&String(lonOf(oldB)),'120');
+ chk('舊檔可排盤且不拋錯',fromSolar(1990,5,10,23,30,lonOf(oldB)).pillars[2],'乙亥');
+ chk('無 lon 無 tz 預設臺北',String(lonOf({date:'1990-05-10'})),String(DEFAULT_LON));
+ chk('有 lon 時優先於 tz',String(lonOf({lon:-74.006,tz:8})),'-74.006');
  return {ok:ok,lines:out,R:R,DY:DY};}
-var API={GAN:GAN,ZHI:ZHI,WX:WX,POS:POS,wxOf:wxOf,fromSolar:fromSolar,analyze:analyze,selftest:selftest,shigan:shigan,gejue:gejue,svList:svList,svPut:svPut,svDel:svDel,svFind:svFind,svMerge:svMerge,gzCount:gzCount,bookForce:bookForce,mingzi:mingzi,yearGZ:yearGZ,dayun:dayun,SAMPLE:SAMPLE,gen:gen,ke:ke,keBy:keBy,genBy:genBy};
+var API={GAN:GAN,ZHI:ZHI,WX:WX,POS:POS,wxOf:wxOf,fromSolar:fromSolar,analyze:analyze,selftest:selftest,shigan:shigan,gejue:gejue,svList:svList,svPut:svPut,svDel:svDel,svFind:svFind,svMerge:svMerge,gzCount:gzCount,bookForce:bookForce,mingzi:mingzi,yearGZ:yearGZ,dayun:dayun,SAMPLE:SAMPLE,gen:gen,ke:ke,keBy:keBy,genBy:genBy,CITIES:CITIES,DEFAULT_LON:DEFAULT_LON,lonOf:lonOf};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.HC=API;
 })(this);

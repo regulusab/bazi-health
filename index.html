@@ -8,6 +8,7 @@
 .card{background:#fff;border:1px solid #e2d8ca;border-radius:8px;padding:12px;margin:10px 0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
 select,input,button{font-size:16px;padding:6px;border:1px solid #bbb;border-radius:6px;background:#fff}
+#city{max-width:100%}#lon{width:8.5em;max-width:46vw}
 button{background:#7a2a18;color:#fff;border:0;padding:8px 14px}button.sec{background:#555}
 .pg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.pg div{text-align:center}.pg label{display:block;font-size:13px;color:#666}
 .pg select{width:100%}
@@ -15,7 +16,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}td,th{border:1px solid 
 .u{color:#999}.src{font-size:12px;color:#8a6d3b}.note{font-size:13px;color:#666}.warn{background:#fff4e5;border:1px solid #f0c27b;padding:8px;border-radius:6px;font-size:14px}
 .big{font-size:22px;letter-spacing:4px;font-weight:bold}
 table.sg td,table.sg2 td{text-align:center}.big2{font-size:20px;font-weight:bold}.bd{display:inline-block;border-radius:12px;padding:1px 8px;font-size:13px;white-space:nowrap}
-td.sel,th.sel{outline:2px solid #1f3a52;outline-offset:-2px}.scr{overflow-x:auto;-webkit-overflow-scrolling:touch}table.ln td,table.ln th{white-space:nowrap;text-align:center;font-size:13px}table.lnv{width:100%;table-layout:fixed;font-size:11px}table.lnv td,table.lnv th{padding:2px 1px;word-break:break-all}table.lnv .big2{font-size:15px}.svi{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border-bottom:1px solid #eee;padding:6px 0}.svi span{flex:1 1 160px;min-width:0;word-break:break-all}.msw{background:#fff4e5;border:1px solid #f0c27b;border-radius:8px;padding:8px}.msw button{flex:1 1 140px}#st{white-space:pre-wrap;font-family:monospace;font-size:13px}
+td.sel,th.sel{outline:2px solid #1f3a52;outline-offset:-2px}.scr{overflow-x:auto;-webkit-overflow-scrolling:touch}table.ln td,table.ln th{white-space:nowrap;text-align:center;font-size:13px}table.lnv{width:100%;table-layout:fixed;font-size:11px}table.lnv td,table.lnv th{padding:2px 1px;word-break:break-all}table.lnv .big2{font-size:15px}table.lnv .bd{white-space:normal;display:inline-block;max-width:100%;box-sizing:border-box;padding:1px 2px;line-height:1.25}.svi{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border-bottom:1px solid #eee;padding:6px 0}.svi span{flex:1 1 160px;min-width:0;word-break:break-all}.msw{background:#fff4e5;border:1px solid #f0c27b;border-radius:8px;padding:8px}.msw button{flex:1 1 140px}#st{white-space:pre-wrap;font-family:monospace;font-size:13px}
 @media(max-width:480px){td,th{font-size:13px;padding:3px}}
 </style><script src="https://regulusab.github.io/nav/nav.js" defer></script>
 </head><body><div class="wrap">
@@ -24,10 +25,10 @@ td.sel,th.sel{outline:2px solid #1f3a52;outline-offset:-2px}.scr{overflow-x:auto
 <div class="card">
 <div class="row">性別：<select id="sex"><option>男</option><option>女</option></select></div>
 <div class="row"><b>以公曆生辰自動排四柱（選填）</b></div>
-<div class="row"><input type="date" id="bd" value=""><input type="time" id="bt" value="">
-時區 UTC+<input type="number" id="tz" value="8" step="0.5" style="width:60px"></div>
-<div class="row"><label><input type="checkbox" id="lz" checked> 夜子時（23–24時）日柱換次日</label>
-<button class="sec" id="calc">排四柱</button></div>
+<div class="row"><span>地方平時</span><input type="date" id="bd" value=""><input type="time" id="bt" value=""></div>
+<div class="row">出生地 <select id="city"></select> 經度 <input type="number" id="lon" value="121.5654" step="any"> ° <span class="note">東經為正、西經為負</span></div>
+<div class="row"><button class="sec" id="calc">排四柱</button></div>
+<p class="note" id="rules">地方平時照輸入使用、0:00 換日、交節氣依出生地經度換算地方平時、東經 70° 以西日柱干支進一位（日期不動）。輸入前請自行換算日光節約時間；系統不扣日光節約，也不另加經度時差。</p>
 <div class="note" id="cnote"></div>
 <div class="row"><b>四柱（可直接選）</b></div>
 <div class="pg" id="pg"></div>
