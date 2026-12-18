@@ -11,9 +11,19 @@ for(var i=0;i<4;i++){var h='<div><label>'+LAB[i]+'干</label><select id="g'+i+'"
 function setP(p){BIRTH=null;for(var i=0;i<4;i++){$('g'+i).value=p[i].charAt(0);$('z'+i).value=p[i].charAt(1);}}
 function getP(){var p=[];for(var i=0;i<4;i++)p.push($('g'+i).value+$('z'+i).value);return p;}
 setP(H.SAMPLE.pillars);
+function cityName(){var v=$('city').value;return v&&v!=='custom'?v:'';}
+function matchCity(lon){var i;for(i=0;i<H.CITIES.length;i++)if(Math.abs(H.CITIES[i][1]-lon)<0.0001)return H.CITIES[i][0];return 'custom';}
+function lonLabel(lon){var west=lon<0,n=Math.round(Math.abs(lon)*1000000)/1000000;return (west?'西經 ':'東經 ')+n+'°';}
+(function fillCities(){var h='';H.CITIES.forEach(function(c){h+='<option value="'+c[0]+'">'+c[0]+'</option>';});h+='<option value="custom">自訂</option>';$('city').innerHTML=h;$('city').value='臺北';$('lon').value=String(H.DEFAULT_LON);})();
+$('city').onchange=function(){var n=this.value,i;if(n==='custom')return;for(i=0;i<H.CITIES.length;i++)if(H.CITIES[i][0]===n){$('lon').value=String(H.CITIES[i][1]);break;}};
+$('lon').oninput=function(){var v=parseFloat(this.value);if(isNaN(v))return;var m=matchCity(v);if($('city').value!==m)$('city').value=m;};
+function applyBirth(b){if(!b)return;if(b.date)$('bd').value=b.date;if(b.time!=null)$('bt').value=b.time;var lon=H.lonOf(b);$('lon').value=String(Math.round(lon*1000000)/1000000);if(b.city){var known=false,i;for(i=0;i<H.CITIES.length;i++)if(H.CITIES[i][0]===b.city)known=true;$('city').value=known?b.city:'custom';}else $('city').value=matchCity(lon);}
+function readLon(){var v=parseFloat($('lon').value);return isNaN(v)?null:v;}
 $('calc').onclick=function(){var d=$('bd').value,t=$('bt').value||'12:00';if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){$('cnote').textContent='請輸入日期';return;}
- var a=d.split('-'),b=t.split(':');var f=H.fromSolar(+a[0],+a[1],+a[2],+b[0],+b[1],parseFloat($('tz').value)||8,$('lz').checked);setP(f.pillars);BIRTH={y:+a[0],m:+a[1],d:+a[2],h:+b[0],mi:+b[1],tz:parseFloat($('tz').value)||8};
- $('cnote').textContent='排得：'+f.pillars.join(' ')+(f.note?'（'+f.note+'）':'')+'。節氣以太陽黃經近似計算，未作真太陽時校正；出生在節氣交界前後請自行核對。';};
+ var lon=readLon();if(lon==null||lon<-180||lon>180){$('cnote').textContent='請輸入出生地經度（東經為正、西經為負，範圍 -180 到 180）';return;}
+ var a=d.split('-'),b=t.split(':'),hh=+b[0]||0,mi=+b[1]||0;var f=H.fromSolar(+a[0],+a[1],+a[2],hh,mi,lon);setP(f.pillars);
+ var cn=cityName();BIRTH={y:+a[0],m:+a[1],d:+a[2],h:hh,mi:mi,lon:lon,city:cn,note:f.note};
+ $('cnote').textContent='排得：'+f.pillars.join(' ')+(f.note?'（'+f.note+'）':'')+'。出生地 '+(cn||'自訂')+'，'+lonLabel(lon)+'。交節氣已依出生地經度換算為地方平時（太陽黃經近似）；交節前後請自行核對。';};
 var last=null,SG={horiz:false,mode:'season',year:new Date().getFullYear(),dy:'auto',lnK:(function(){try{return localStorage.getItem('healthLnK')||null;}catch(e){return null;}})(),lnV:(function(){try{var v=localStorage.getItem('healthLnV');if(v)return v==='1';}catch(e){}return (window.innerWidth||600)<600;})(),method:(function(){try{return localStorage.getItem('healthMethod')==='m2'?'m2':'m1';}catch(e){return 'm1';}})()},BIRTH=null;
 var WC={木:'#2e7d32',火:'#c62828',土:'#a0782a',金:'#707070',水:'#1f5fa8'};
 var BADGE={旺:['最旺（旺）','background:#a52a1e;color:#fff'],相:['次旺（相）','background:#f8d7d3;color:#a52a1e'],休:['衰（休）','border:1px solid #aaa;color:#666'],囚:['次衰（囚）','background:#dbe6f3;color:#1f3a52'],死:['最衰（死）','background:#1f3a52;color:#fff']};
@@ -92,8 +102,15 @@ function lnHtml(R,S){var p=R.pillars,DY=H.dayun(p,R.gender,BIRTH),y=SG.year,ln=H
  return o.join('');}
 function setM(m){SG.method=m;try{localStorage.setItem('healthMethod',m);}catch(e){}render(last);}
 function bindSG(){var b1=$('mB1'),b2=$('mB2');if(b1)b1.onclick=function(){setM('m1');};if(b2)b2.onclick=function(){setM('m2');};var ly=$('lnY'),ds=$('dyS');if(ly)ly.onchange=function(){SG.year=parseInt(ly.value,10)||SG.year;render(last);};if(ds)ds.onchange=function(){SG.dy=ds.value;render(last);};var k1=$('lnK1'),k2=$('lnK2');function sk(v){SG.lnK=v;try{localStorage.setItem('healthLnK',v);}catch(e){}render(last);}if(k1)k1.onclick=function(){sk('ge');};if(k2)k2.onclick=function(){sk('wu');};var lh=$('lnH');if(lh)lh.onclick=function(){SG.lnV=!SG.lnV;try{localStorage.setItem('healthLnV',SG.lnV?'1':'0');}catch(e){}render(last);};var a=$('sgH'),b=$('sgM');if(a)a.onclick=function(){SG.horiz=!SG.horiz;render(last);};if(b)b.onchange=function(){SG.mode=b.value;render(last);};}
+function pad2(n){return (n<10?'0':'')+n;}
+function birthHtml(){if(!BIRTH)return '';var t=BIRTH.y+'-'+pad2(BIRTH.m)+'-'+pad2(BIRTH.d)+' '+pad2(BIRTH.h)+':'+pad2(BIRTH.mi);
+ var s='<p>生辰地方平時：'+esc(t)+'　出生地 '+esc(BIRTH.city||'自訂')+'　'+lonLabel(BIRTH.lon)+'</p>';
+ if(BIRTH.note)s+='<p class="note">'+esc(BIRTH.note)+'</p>';
+ s+='<p class="note">地方平時照輸入使用、0:00 換日、交節氣依出生地經度換算地方平時、東經 70° 以西日柱干支進一位（日期不動）。</p>';
+ return s;}
 function render(R){var s=[];
  s.push('<h2>命盤</h2><div class="big">'+R.pillars.join('　')+'</div><div>'+R.gender+'造　日主 '+R.dm.c+'（'+R.dm.wx+'）</div>');
+ s.push(birthHtml());
  var M2=SG.method==='m2',MN=M2?'方法二「吳俊民法（天干＋藏干）」':'方法一「歌訣法（天干＋地支）」';
  s.push('<div class="row noexp msw"><b>健康判斷方法：</b><button id="mB1" class="'+(M2?'sec':'')+'">方法一 歌訣法（天干＋地支）</button><button id="mB2" class="'+(M2?'':'sec')+'">方法二 吳俊民法（天干＋藏干）</button></div>');
  s.push('<p><b>本報告採用：'+MN+'</b></p>');
@@ -163,14 +180,15 @@ window.__HX={blocks:blocks,buildPdf:buildPdf,buildDocx:buildDocx,font:font};
 /* 儲存八字 */
 var LS=null;try{LS=window.localStorage;LS.getItem('x');}catch(e){LS=null;}
 function svMsg(t){$('svM').textContent=t;}
+function birthLine(b){if(!b||!b.date)return '';var lon=H.lonOf(b);return esc(b.date+' '+(b.time||'')+' 地方平時')+'　'+esc(b.city||'自訂')+'　'+lonLabel(lon);}
 function svRender(){var L=$('svL');if(!LS){L.innerHTML='<p class="note">此瀏覽器無法使用本機儲存。</p>';return;}var a=H.svList(LS);
- L.innerHTML=a.length?a.map(function(r,i){return '<div class="svi"><span><b>'+esc(r.name)+'</b>　'+esc(r.gender||'')+'　'+esc(r.pillars.join(' '))+(r.birth?'<br><small class="note">'+esc(r.birth.date+' '+(r.birth.time||''))+' UTC+'+r.birth.tz+'</small>':'')+'</span><button data-l="'+i+'">載入</button><button class="sec" data-d="'+i+'">刪除</button></div>';}).join(''):'<p class="note">尚無儲存資料。</p>';
+ L.innerHTML=a.length?a.map(function(r,i){return '<div class="svi"><span><b>'+esc(r.name)+'</b>　'+esc(r.gender||'')+'　'+esc(r.pillars.join(' '))+(r.birth?'<br><small class="note">'+birthLine(r.birth)+'</small>':'')+'</span><button data-l="'+i+'">載入</button><button class="sec" data-d="'+i+'">刪除</button></div>';}).join(''):'<p class="note">尚無儲存資料。</p>';
  var bs=L.getElementsByTagName('button');for(var k=0;k<bs.length;k++)bs[k].onclick=function(){var b=this,l=b.getAttribute('data-l'),d=b.getAttribute('data-d'),a=H.svList(LS);
-  if(l!=null){var r=a[+l];$('sex').value=r.gender||'男';$('svN').value=r.name;if(r.birth&&r.birth.date){$('bd').value=r.birth.date;$('bt').value=r.birth.time||'';$('tz').value=r.birth.tz;$('lz').checked=!!r.birth.lateZi;$('calc').onclick();}setP(r.pillars);if(r.birth&&r.birth.date)$('calc').onclick();$('go').onclick();svMsg('已載入：'+r.name);}
+  if(l!=null){var r=a[+l];$('sex').value=r.gender||'男';$('svN').value=r.name;setP(r.pillars);if(r.birth)applyBirth(r.birth);if(r.birth&&r.birth.date)$('calc').onclick();$('go').onclick();svMsg('已載入：'+r.name);}
   else if(confirm('確定刪除「'+a[+d].name+'」？')){H.svDel(LS,a[+d].name);svRender();svMsg('已刪除');}};}
 $('svB').onclick=function(){if(!LS){svMsg('無法使用本機儲存');return;}var n=$('svN').value.replace(/^\s+|\s+$/g,'');if(!n){svMsg('請輸入名稱');return;}
  if(H.svFind(H.svList(LS),n)>=0&&!confirm('「'+n+'」已存在，要覆蓋嗎？'))return;
- var rec={name:n,gender:$('sex').value,pillars:getP(),saved:new Date().toISOString()};if(BIRTH&&$('bd').value)rec.birth={date:$('bd').value,time:$('bt').value,tz:parseFloat($('tz').value)||8,lateZi:$('lz').checked};
+ var rec={name:n,gender:$('sex').value,pillars:getP(),saved:new Date().toISOString()};if(BIRTH&&$('bd').value){var lon=readLon();rec.birth={date:$('bd').value,time:$('bt').value,lon:lon==null?H.DEFAULT_LON:lon,city:cityName()};}
  try{H.svPut(LS,rec);svRender();svMsg('已儲存：'+n);}catch(e){svMsg('儲存失敗：'+e.message);}};
 $('svX').onclick=function(){var a=LS?H.svList(LS):[];if(!a.length){svMsg('沒有可匯出的資料');return;}var bl=new Blob([JSON.stringify(a,null,1)],{type:'application/json'});
  if(window.navigator.msSaveBlob){navigator.msSaveBlob(bl,'bazi-saved.json');return;}var u=URL.createObjectURL(bl),x=document.createElement('a');x.href=u;x.download='bazi-saved.json';document.body.appendChild(x);x.click();setTimeout(function(){document.body.removeChild(x);URL.revokeObjectURL(u);},1000);};
